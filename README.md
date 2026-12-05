@@ -1,5 +1,7 @@
 # Chroma
 
+**Open the app: https://nt1me.github.io/chroma/**
+
 A free perfect pitch trainer. Every note gets one fixed color (laid out on the circle of fifths), a name and an octave, and you learn to hear it, name it and sing it.
 
 - **Train:** ten-minute sessions that mix a spotlight warm-up, blind naming blocks with an answer key, singing notes back from memory, and recall.
