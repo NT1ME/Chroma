@@ -177,7 +177,9 @@ nav button.on{color:var(--accent)}
         <button class="btn" style="flex:1" id="quickBtn">Quick note</button>
         <button class="btn" style="flex:1" id="customBtn">Custom</button>
       </div>
+      <button class="btn" style="width:100%;margin-top:10px" id="carBtn">Car mode · hands-free</button>
       <p class="note" style="margin-top:14px">A session runs about eight to ten minutes, starting with a four-note cold open, and mixes the drills for your level. Quick note is a single cold note for between lessons. It always counts as a first note, your purest score. When you sing, sing the letter name itself on the pitch, like "D" on D. Turn off the silent switch.</p>
+      <p class="note">Car mode runs on sound alone. Start it while parked, with the phone mounted. It speaks each note, listens for you to sing, and tells you how close you were. Every few notes it plays one for you to name out loud. Stay quiet and it moves on. Stay quiet three times and it pauses until you sing any note. It keeps going until you end it. Car results get their own scores and don't count toward level-ups.</p>
       <p class="small-dim" id="pianoStat"></p>
     </div>
 
@@ -283,6 +285,9 @@ nav button.on{color:var(--accent)}
         <div class="tile"><div class="v" id="pRT">–</div><div class="k">Answer time</div></div>
         <div class="tile"><div class="v" id="pDir">–</div><div class="k">Sung misses lean</div></div>
         <div class="tile"><div class="v" id="pMatch">–</div><div class="k">Match</div></div>
+        <div class="tile"><div class="v" id="pCar">–</div><div class="k">Car · sung on pitch</div></div>
+        <div class="tile"><div class="v" id="pCarNear">–</div><div class="k">Car · within ½ step</div></div>
+        <div class="tile"><div class="v" id="pCarCold">–</div><div class="k">Car · first note</div></div>
       </div>
       <p class="note" style="margin-top:10px">Cold open is the four notes at the start of each session plus your quick notes, heard with nothing before them and answered with no reveal until the end. It's the score to watch. Comeback counts the first blind block after a break of three hours or more, so it shows what sticks. Sung on pitch means within a quarter of a half step, any octave. Answer time is your typical time on correct answers; the best adult learners in research average about two seconds. Sung within a half step counts on it, close and neighbor. Sung misses lean shows whether your near misses when singing tend to land sharp or flat.</p>
     </div>
@@ -345,7 +350,7 @@ nav button.on{color:var(--accent)}
     <p class="note" id="syNote"></p></div>
   <div class="row"><button class="btn" id="sReset">Reset all progress</button><button class="btn primary" style="margin-left:auto" id="sClose">Done</button></div>
   <p class="note" id="resetNote"></p>
-  <p class="small-dim">VERSION 2026-11-11 D</p>
+  <p class="small-dim">VERSION 2026-12-06 E</p>
   <p class="note" style="margin-top:14px">Piano samples: Salamander Grand Piano by Alexander Holm, licensed CC BY 3.0. Everything is tuned to A440.</p>
 </div></div>
 
@@ -372,10 +377,10 @@ const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const KEY='chroma-v1';
 function fresh(){return{level:1,recent:[],recentT:[],singRecent:[],stay:false,
   notes:Array.from({length:12},()=>({a:0,c:0,r:[]})),confusion:Array.from({length:12},()=>Array(12).fill(0)),
-  days:{},first:{a:0,c:0},comeback:{a:0,c:0},sing:{a:0,on:0,close:0,cents:0,cn:0},recall:{a:0,on:0},lastQ:0,micOK:false,csess:null,mod:'pitch',wv:{level:1,recent:[],a:0,c:0,per:{},conf:{},m:{a:0,c:0}},dir:{sharp:0,flat:0},sdir:{sharp:0,flat:0},cold:{a:0,c:0},rt:[],match:{a:0,c:0},
+  days:{},first:{a:0,c:0},comeback:{a:0,c:0},sing:{a:0,on:0,close:0,cents:0,cn:0},recall:{a:0,on:0},lastQ:0,micOK:false,csess:null,mod:'pitch',wv:{level:1,recent:[],a:0,c:0,per:{},conf:{},m:{a:0,c:0}},dir:{sharp:0,flat:0},sdir:{sharp:0,flat:0},cold:{a:0,c:0},rt:[],match:{a:0,c:0},car:{a:0,on:0,near:0,cents:0,cn:0,cold:{a:0,c:0}},
   custom:{notes:[0,7],octs:1,drill:'blind'},settings:{hz:'on',voice:'low',clear:'intense',vol:0.85,v2:true}};}
 let D;try{D=JSON.parse(localStorage.getItem(KEY))||fresh();}catch(e){D=fresh();}
-D=Object.assign(fresh(),D);D.settings=Object.assign(fresh().settings,D.settings);D.custom=Object.assign(fresh().custom,D.custom);
+D=Object.assign(fresh(),D);D.settings=Object.assign(fresh().settings,D.settings);D.custom=Object.assign(fresh().custom,D.custom);D.car=Object.assign(fresh().car,D.car);
 if(D.recentT.length!==D.recent.length)D.recentT=D.recent.map(()=>D.lastQ||Date.now());
 if(!D.settings.v2){D.settings.hz='on';D.settings.v2=true;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){}}
@@ -410,7 +415,7 @@ function pianoNote(f,dur,at,amp){
 function bus(){if(!busN){busN=ctx.createGain();busN.connect(master);}return busN;}
 function hush(){ // cut every scheduled and ringing sound immediately
   if(busN&&ctx){const old=busN,now=ctx.currentTime;old.gain.cancelScheduledValues(now);old.gain.setValueAtTime(old.gain.value,now);old.gain.linearRampToValueAtTime(0,now+0.04);setTimeout(()=>{try{old.disconnect();}catch(e){}},120);busN=null;}
-  clearTimeout(floodT);$('flood').classList.remove('on');}
+  clearTimeout(floodT);$('flood').classList.remove('on');try{speechSynthesis.cancel();}catch(e){}}
 function tone(f,dur=1.6,at=null,amp=0.45,soft=false){ // additive piano-ish voice: stretched partials, two-stage decay, chorus layer, hammer thump
   const c=ac(),t0=at??c.currentTime+0.03;
   if(PIANO.loaded)return pianoNote(f,dur,t0,amp*(soft?0.9:1));
@@ -828,7 +833,7 @@ function showSess(on){$('home').style.display=on||D.mod==='wave'?'none':'';$('ho
   if(!on){hideCircles();hideReveal();$('ctl').innerHTML='';if(typeof wvHide==='function')wvHide();if(D.mod==='wave'&&typeof renderWaveHome==='function')renderWaveHome();}}
 async function runSession(plan,custom){
   cancelAll();ac();const tok=++S.tok;
-  Object.assign(S,{custom,sid:Date.now(),fresh:true,first:false,n:0,c:0,sn:0,son:0,cnotes:null,cocts:null});
+  Object.assign(S,{car:false,custom,sid:Date.now(),fresh:true,first:false,n:0,c:0,sn:0,son:0,cnotes:null,cocts:null});
   showSess(true);pickWin();
   try{await audioReady(tok);
     for(let i=0;i<plan.length;i++){renderChips(plan,i);const st=plan[i];
@@ -847,7 +852,7 @@ async function sessDone(tok){hideCircles();hideReveal();setOrb({big:'✓'});
   msg('Done. You '+(parts.join(' and ')||'warmed up')+'.');
   await choose(tok,[{v:1,l:'Back',p:1}]);showSess(false);renderHome();}
 async function quickNote(){
-  cancelAll();ac();const tok=++S.tok;Object.assign(S,{custom:false,sid:Date.now(),fresh:true,first:true,n:0,c:0,sn:0,son:0});
+  cancelAll();ac();const tok=++S.tok;Object.assign(S,{car:false,custom:false,sid:Date.now(),fresh:true,first:true,n:0,c:0,sn:0,son:0});
   showSess(true);renderChips([{l:'Quick note'}],0);pickWin();
   try{await audioReady(tok);const t=wpick(pool()),m=midiIn(t);
     const sing=D.micOK&&Math.random()<0.5;
@@ -859,7 +864,79 @@ async function quickNote(){
 $('startBtn').onclick=()=>runSession(planFor(D.level),false);
 $('stayBtn').onclick=()=>{D.stay=!D.stay;save();renderHome();if(!D.stay)checkLevel();renderHome();};
 $('quickBtn').onclick=quickNote;
-$('endBtn').onclick=()=>{cancelAll();hush();closeMic();showSess(false);renderHome();};
+
+/* ================= car mode: hands-free, sound only ================= */
+const SAY=['C','C sharp','D','D sharp','E','F','F sharp','G','G sharp','Ay','Ay sharp','B'];
+const sayNote=(pc,oct)=>SAY[pc]+' '+oct;
+function speak(tok,text){return new Promise((res,rej)=>{if(tok!==S.tok)return rej(CANCEL);
+  let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(id);un();tok===S.tok?res():rej(CANCEL);};
+  const id=setTimeout(fin,1200+text.length*90); // backup in case the speech engine never reports the end
+  const un=track(()=>{if(done)return;done=true;clearTimeout(id);try{speechSynthesis.cancel();}catch(e){}rej(CANCEL);});
+  try{const u=new SpeechSynthesisUtterance(text);u.rate=1;u.volume=1;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);}catch(e){fin();}});}
+function voiced(r){return r.f&&r.c>0.85&&r.f>70&&r.f<1100;}
+function carListen(tok,waitMs){ // mic already open: wait for you to start singing, then take the steady part
+  return new Promise((res,rej)=>{const meter=$('meter');meter.classList.add('on');const t0=performance.now();
+    let onset=0,streak=0,run=[],gap=0;
+    const iv=setInterval(()=>{if(tok!==S.tok){end();return rej(CANCEL);}
+      const r=readPitch(),now=performance.now();meter.firstElementChild.style.width=Math.min(100,(r.rms||0)*1400)+'%';
+      if(!onset){if(voiced(r)){if(++streak>=4)onset=now;run.push(r.f);}else{streak=0;run=[];}
+        if(!onset&&waitMs&&now-t0>waitMs){end();return res(null);}return;}
+      if(voiced(r)){run.push(r.f);gap=0;}else if(++gap>6&&run.length<8){run=[];onset=0;streak=0;gap=0;return;}
+      if(run.length>=22||(gap>6&&run.length>=8)||now-onset>5000){end();
+        if(run.length<6)return res(null);const s=run.slice(-15).sort((a,b)=>a-b);return res(s[s.length>>1]);}},30);
+    const un=track(()=>{end();rej(CANCEL);});
+    function end(){clearInterval(iv);un();meter.classList.remove('on');}});}
+function recordCar(g,first){const C=D.car;C.a++;if(g.status==='on')C.on++;if(g.status!=='off')C.near++;
+  if(g.status==='on'||g.status==='close'){C.cents+=Math.abs(g.toT);C.cn++;}
+  if(first){C.cold.a++;if(g.status==='on')C.cold.c++;}S.sn++;if(g.status==='on')S.son++;save();}
+function carVerdict(g){const a=Math.abs(g.toT),dir=g.toT>0?'sharp':'flat',sang=SAY[g.pc];
+  if(g.status==='on')return a<=3?'Dead on.':`On. ${a} cents ${dir}.`;
+  if(g.status==='close')return `Close. ${a} cents ${dir}.`;
+  if(g.status==='neighbor')return `About a half step ${dir}. You sang ${sang}.`;
+  return `Off. You sang ${sang}.`;}
+async function carHere(tok,t,m,lead){const oct=Math.floor(m/12)-1;
+  await speak(tok,`${lead}Here's ${sayNote(t,oct)}${D.settings.hz==='on'?', '+Math.round(fr(t,oct))+' hertz':''}.`);
+  tone(mfreq(m));flood(t,oct,1300);setOrb({pc:t,big:lab(t,oct),sub:hzTxt(t,oct)});reveal(t,m,null);await sleep(tok,2400);hideReveal();}
+async function carSing(tok,first){
+  const t=wpick(pool()),m=midiIn(t),oct=Math.floor(m/12)-1;
+  setOrb({pc:t,big:lab(t,oct),sub:hzTxt(t,oct)});msg(`Sing <b>${NAMES[t]}${oct}</b>.`);D.lastQ=Date.now();
+  await speak(tok,`Sing ${sayNote(t,oct)}.`);await sleep(tok,250);
+  setOrb2('Sing');const f=await carListen(tok,8000);
+  if(!f){msg('Skipped.');await carHere(tok,t,m,'Skipped. ');return 'skip';}
+  const g=grade(f,t);recordCar(g,first);
+  setOrb({pc:g.pc,big:lab(g.pc,g.oct),sub:hzTxt(g.pc,g.oct)});showScale(g.toT,NAMES[t],t);msg(`You sang <b>${NAMES[g.pc]}${g.oct}</b>. Target: ${NAMES[t]}.`);
+  await carHere(tok,t,m,carVerdict(g)+' ');hideScale();return g;}
+async function carNameAloud(tok){
+  const t=wpick(pool()),m=midiIn(t),oct=Math.floor(m/12)-1;
+  setOrb({big:'?',state:'pulse'});msg('Name this one out loud.');
+  await speak(tok,'Name this one.');await sleep(tok,500);tone(mfreq(m));D.lastQ=Date.now();await sleep(tok,4500);
+  await speak(tok,`That was ${sayNote(t,oct)}.`);tone(mfreq(m));flood(t,oct,1300);setOrb({pc:t,big:lab(t,oct),sub:hzTxt(t,oct)});reveal(t,m,null);
+  await sleep(tok,2400);hideReveal();}
+let wakeLock=null;
+async function runCar(){
+  cancelAll();ac();const tok=++S.tok;
+  try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance('Car mode.'));}catch(e){} // must start inside the tap on iPhone
+  Object.assign(S,{custom:false,sid:Date.now(),fresh:true,first:false,n:0,c:0,sn:0,son:0,cnotes:null,cocts:null});
+  showSess(true);renderChips([{l:'Car mode'}],0);pickWin();setOrb({});msg('Car mode. Getting the mic and the piano ready…');
+  try{if(navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}
+  try{if(!await openMic()){msg(NOMIC);await speak(tok,"The mic isn't available, so car mode can't run.");return;}
+    await audioReady(tok);await sleep(tok,1200);
+    await speak(tok,'First note, cold.');
+    let i=0,skips=0,sung=0,on=0,first=true;
+    for(;;){
+      if(skips>=3){msg('Paused. Sing any note to pick back up.');setOrb({big:'II'});
+        await speak(tok,'Pausing. Sing any note when you want to keep going.');await sleep(tok,300);
+        await carListen(tok,0);skips=0;await speak(tok,'Back on.');S.fresh=true;}
+      if(!S.fresh)await clearEar(tok);S.fresh=false;
+      if(i%6===4||i%6===5){await carNameAloud(tok);}
+      else{const g=await carSing(tok,first);first=false;
+        if(g==='skip')skips++;else{skips=0;sung++;if(g.status==='on')on++;
+          if(sung%10===0)await speak(tok,`${sung} notes in. ${on} on pitch.`);}}
+      i++;}
+  }catch(e){if(e!==CANCEL){console.error(e);msg('Something went wrong: '+(e&&e.message));}}
+  finally{closeMic();try{if(wakeLock){wakeLock.release();wakeLock=null;}}catch(e){}}}
+$('carBtn').onclick=()=>{runCar();S.car=true;};
+$('endBtn').onclick=()=>{if(S.car&&S.sn)showBanner(`Car mode: ${S.son} of ${S.sn} sung on pitch.`);S.car=false;cancelAll();hush();closeMic();showSess(false);renderHome();};
 $('againBtn').onclick=()=>{if(S.replay&&S.cur){if(S.cur.replayFn)S.cur.replayFn();else tone(mfreq(S.cur.m));}};
 
 /* ================= waveform module ================= */
@@ -1137,6 +1214,7 @@ function renderProg(){const td=D.days[today()]||{a:0,c:0};
   const rt=D.rt.slice().sort((a,b)=>a-b);$('pRT').textContent=rt.length?(rt[rt.length>>1]/1000).toFixed(1)+' s':'–';
   const dm=D.sdir.sharp+D.sdir.flat;$('pDir').textContent=dm?(D.sdir.sharp>=D.sdir.flat?Math.round(100*D.sdir.sharp/dm)+'% sharp':Math.round(100*D.sdir.flat/dm)+'% flat'):'–';
   $('pMatch').textContent=pct(D.match.c,D.match.a);
+  $('pCar').textContent=pct(D.car.on,D.car.a);$('pCarNear').textContent=pct(D.car.near,D.car.a);$('pCarCold').textContent=D.car.cold.a?`${D.car.cold.c}/${D.car.cold.a}`:'–';
   let h='';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const v=D.days[dayKey(d)],p=v&&v.a?v.c/v.a:0;
     h+=`<div class="d"><div class="lab">${v&&v.a?Math.round(p*100):''}</div><div class="col" style="height:${p*70}%;opacity:${v&&v.a?1:.15}"></div><div class="lab">${'SMTWTFS'[d.getDay()]}</div></div>`;}
   $('pDays').innerHTML=h;
